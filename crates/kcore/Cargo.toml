@@ -27,7 +27,7 @@ argon2 = { version = "=0.6.0", default-features = false, features = ["zeroize"] 
 getrandom = { version = "=0.4.4", features = ["wasm_js"] }
 # Step 6 device linking: HMAC-SHA256 and OpenMLS's HPKE trait, both already in the tree (hkdf, openmls).
 hmac = "=0.12.1"
-openmls_traits = "=0.6.0"
+openmls_traits = "=0.7.0"
 # device link by 4 words: SPAKE2 (Ed25519 group). Its curve25519-dalek 4, sha2 0.10, hkdf 0.12 and rand_core 0.6
 # were already in the tree. Not independently audited: accepted, pinned.
 spake2 = "=0.4.0"
