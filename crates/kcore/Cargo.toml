@@ -9,7 +9,7 @@ license = "UNLICENSED"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-chacha20poly1305 = { version = "=0.10.1", default-features = false, features = ["alloc"] }
+chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc"] }
 openmls = { version = "=0.9.2", features = ["js"] }
 openmls_basic_credential = "=0.6.0"
 openmls_rust_crypto = "=0.6.0"
