@@ -1,0 +1,2 @@
+# False positive: generic-api-key matches the libcrux-secrets package name in Cargo.lock (no secret). Line-based: refresh when Cargo.lock changes.
+crates/kcore/Cargo.lock:generic-api-key:1007

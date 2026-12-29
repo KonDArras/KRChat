@@ -1,0 +1,13 @@
+# Accepted advisories. Each one: recheck on every openmls bump.
+[advisories]
+ignore = [
+    # curve25519-dalek AVX-512 backend: x86_64-only code path, never built for wasm32. Recheck on every openmls bump.
+    "RUSTSEC-2026-0620",
+    # crypto-bigint via p256/p384: unused by our X25519/Ed25519 ciphersuite. Recheck on every openmls bump.
+    "RUSTSEC-2026-0387",
+    # libcrux-kem: in Cargo.lock only, not compiled for our feature set. Recheck on every openmls bump.
+    "RUSTSEC-2026-0330",
+    "RUSTSEC-2026-0331",
+    # proc-macro-error2 unmaintained: build-time proc-macro only, no fix available (cargo audit only warns).
+    "RUSTSEC-2026-0173",
+]

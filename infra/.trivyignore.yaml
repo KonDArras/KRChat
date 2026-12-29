@@ -1,0 +1,20 @@
+# Every ignore has its reason written here. Anything that can be fixed is fixed instead.
+misconfigurations:
+  - id: AWS-0024
+    paths: ["data.tf"]
+    statement: "DynamoDB PITR off on purpose: no backups, 30-day retention."
+  - id: AWS-0090
+    paths: ["data.tf", "frontend.tf"]
+    statement: "S3 versioning off on purpose: a version would outlive the 30-day expiry. The site bucket is rebuilt from git."
+  - id: AWS-0132
+    paths: ["data.tf", "frontend.tf"]
+    statement: "SSE-S3 (AES256) on purpose: customer-managed KMS keys are left out on purpose (cost). Objects are already end-to-end encrypted ciphertext."
+  - id: AWS-0010
+    paths: ["frontend.tf"]
+    statement: "CloudFront access logs off on purpose: no IPs or paths are stored (invariant I7)."
+  - id: AWS-0011
+    paths: ["frontend.tf"]
+    statement: "No WAF: it is left out on purpose (hourly cost). The origin is locked by a secret header."
+  - id: AWS-0001
+    paths: ["ws.tf"]
+    statement: "WebSocket stage access logs off on purpose: no connection ids or IPs are stored (invariant I7)."

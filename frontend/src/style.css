@@ -1,0 +1,127 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Street wall. Light: grey concrete. Dark: night wall. Paint colours match frontend/icon.svg. */
+@font-face {
+  font-family: 'Permanent Marker';
+  src: url('/fonts/permanent-marker.woff2') format('woff2');
+  font-display: swap;
+}
+
+:root {
+  --wall: 216 213 207;
+  --panel: 251 250 247;
+  --ink: 25 23 28;
+  --muted: 88 83 95;
+  --line: 201 197 191;
+  --chip: 234 231 226;
+  --neon-ink: 19 122 0;
+  --magenta-ink: 168 0 136;
+  --tag-outline: #19171c;
+  --grain-filter: none;
+  --grain-opacity: 0.5;
+}
+.dark {
+  --wall: 26 24 29;
+  --panel: 35 32 40;
+  --ink: 243 240 234;
+  --muted: 169 163 176;
+  --line: 62 58 68;
+  --chip: 46 42 52;
+  --neon-ink: 57 255 20;
+  --magenta-ink: 255 92 224;
+  --tag-outline: #050407;
+  --grain-filter: invert(1);
+  --grain-opacity: 0.22;
+}
+
+body {
+  background-color: rgb(var(--wall));
+  color: rgb(var(--ink));
+}
+
+/* The wall: grain, then the two tags. Fixed behind everything, never clickable. */
+.kc-wall {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.kc-wall::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/wall.svg');
+  filter: var(--grain-filter);
+  opacity: var(--grain-opacity);
+}
+.kc-tag {
+  position: absolute;
+  left: 50%;
+  width: min(94vw, 1250px);
+  overflow: visible;
+  transition: opacity 400ms ease;
+}
+.kc-tag text {
+  font-family: 'Permanent Marker', Impact, sans-serif;
+  font-size: 190px;
+}
+.kc-tag-outline {
+  fill: var(--tag-outline);
+  stroke: var(--tag-outline);
+  stroke-width: 22px;
+  stroke-linejoin: round;
+  transform: translate(7px, 8px);
+}
+.kc-tag-fill {
+  stroke: var(--tag-outline);
+  stroke-width: 6px;
+  paint-order: stroke;
+}
+.kc-tag-1 {
+  top: max(14px, 3vh);
+  transform: translateX(-50%) rotate(-8deg);
+}
+.kc-tag-1 .kc-tag-fill,
+.kc-tag-1 .kc-drip { fill: #ff2bd6; }
+.kc-tag-2 {
+  bottom: max(18px, 5vh);
+  transform: translateX(-47%) rotate(-3.5deg);
+}
+.kc-tag-2 .kc-tag-fill,
+.kc-tag-2 .kc-drip { fill: #39ff14; }
+.dark .kc-tag-1 { filter: drop-shadow(0 0 22px rgb(255 43 214 / 0.55)); }
+.dark .kc-tag-2 { filter: drop-shadow(0 0 22px rgb(57 255 20 / 0.45)); }
+.kc-quiet .kc-tag { opacity: 0.16; }
+
+/* The sprayed wordmark leans like a tag. */
+.kc-wordmark { transform: rotate(-3deg); transform-origin: left center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kc-tag { transition: none; }
+}
+
+/* Rows rise and settle as they scroll into view. CSS only: no script, no library. Browsers without scroll-driven
+   animations, and people who ask for less motion, just see the list. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .kc-rise > * {
+      animation: kc-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+      transform-origin: 50% 0;
+    }
+    @keyframes kc-rise {
+      from {
+        opacity: 0.25;
+        transform: perspective(600px) rotateX(-18deg) translateY(18px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+}

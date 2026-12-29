@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/target
+.git
+.env
+**/.env
+**/*.pem
+**/*.key
+**/*.keystore
+infra
+docs
+android
+.claude
+test-results
+playwright-report
+frontend/src/kcore/wasm

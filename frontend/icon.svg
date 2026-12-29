@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Source for public/icon-*.png (scripts/render-icons.mjs). The script renders it once with the
+       rounded corners (rx="112") and once square for maskable/apple-touch, where the OS rounds it.
+       Content stays inside the central 80% circle (maskable safe zone). -->
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#3b0a45"/>
+      <stop offset="1" stop-color="#07070a"/>
+    </radialGradient>
+    <pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="2" fill="#fff" fill-opacity="0.04"/>
+    </pattern>
+    <filter id="neon" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <mask id="keyhole">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="231" cy="254" r="24" fill="#000"/>
+      <path d="M219 266 L207 318 H255 L243 266 Z" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <rect width="512" height="512" rx="112" fill="url(#scan)"/>
+  <g transform="translate(256 212) scale(0.78) translate(-256 -264)" filter="url(#neon)">
+    <!-- back bubble: the other person, magenta outline -->
+    <path d="M282 132 H340 A56 56 0 0 1 396 188 V320 L362 300 H282 A56 56 0 0 1 226 244 V188 A56 56 0 0 1 282 132 Z"
+          fill="none" stroke="#ff2bd6" stroke-width="12" stroke-linejoin="round" mask="url(#keyhole)"/>
+    <!-- front bubble, acid green, keyhole cut out -->
+    <path d="M174 176 H286 A60 60 0 0 1 346 236 V300 A60 60 0 0 1 286 360 H196 L146 396 V340 A60 60 0 0 1 116 300 V236 A60 60 0 0 1 174 176 Z"
+          fill="#39ff14" mask="url(#keyhole)"/>
+  </g>
+  <text x="256" y="400" text-anchor="middle" fill="#e8ffe0" font-family="'JetBrains Mono', 'DejaVu Sans Mono', monospace"
+        font-size="62" font-weight="700" letter-spacing="-2"><tspan fill="#39ff14">KR</tspan>Chat</text>
+</svg>

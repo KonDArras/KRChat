@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="change_server" android:enabled="true" android:shortcutShortLabel="@string/server_change">
+        <intent android:action="chat.karachat.app.CHANGE_SERVER" android:targetPackage="chat.karachat.app" android:targetClass="chat.karachat.app.ServerActivity" />
+    </shortcut>
+</shortcuts>

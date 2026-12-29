@@ -1,0 +1,74 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.p12
+*.key
+*.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+credentials*.json
+
+# node
+node_modules/
+dist/
+.expo/
+*.tsbuildinfo
+
+# rust
+target/
+
+# cdk
+cdk.out/
+cdk.context.json
+
+# native builds
+ios/build/
+android/build/
+android/.gradle/
+*.xcuserstate
+
+# os / editor
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
+
+# terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfvars.local
+
+# wasm / android
+pkg/
+crates/kcore/pkg/
+*.apk
+!frontend/public/download/karachat.apk
+android/**/*.keystore
+
+.playwright-mcp/
+
+# build output
+backend/dist/
+frontend/dist/
+frontend/src/kcore/wasm/
+test-results/
+playwright-report/
+
+# infra
+infra/generated/
+infra/.deploy/
+*.tfplan
+infra/**/.terraform/
+infra/shared/terraform.tfvars
+
+# the general Android app and the installer log
+android/general/**/build/
+android/general/.gradle/
+!hosting/home/public/download/karachat.apk
+hosting/home/.no-admin-link-yet
+hosting/home/setup.log

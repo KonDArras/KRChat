@@ -1,0 +1,7 @@
+# Used by scripts/checks.sh: trivy config --config infra/trivy.yaml infra (run from the repo root).
+exit-code: 1
+severity:
+  - MEDIUM
+  - HIGH
+  - CRITICAL
+ignorefile: infra/.trivyignore.yaml

@@ -1,0 +1,4 @@
+body { font-family: ui-monospace, 'DejaVu Sans Mono', monospace; background: #07070a radial-gradient(ellipse at 50% 0%, #3b0a45 0%, #07070a 70%) fixed; color: #e4e4e7; margin: 0; padding: 1.5rem; color-scheme: dark; }
+main { max-width: 24rem; margin: 3rem auto; background: rgb(9 9 11 / 0.9); border: 1px solid #27272a; border-radius: 1rem; padding: 1.5rem; box-shadow: 0 0 48px -16px #ff2bd6; }
+h1 { font-size: 1.25rem; margin: 0 0 0.5rem; color: #39ff14; text-shadow: 0 0 12px #39ff14aa; }
+p { margin: 0 0 1rem; color: #a1a1aa; }

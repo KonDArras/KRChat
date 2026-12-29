@@ -1,0 +1,24 @@
+#!/bin/sh
+# Pre-commit secret scan on staged changes (invariant I10). Fails closed: any non-zero exit blocks the commit.
+# Enable once per clone: git config core.hooksPath .githooks
+# gitleaks lives in WSL Debian (~/.local/bin). On Windows Git Bash it is not on PATH, so it runs through wsl.exe.
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact -v
+  exit $?
+fi
+
+if ! command -v wsl.exe >/dev/null 2>&1; then
+  echo "gitleaks not found: install it in WSL (~/.local/bin)" >&2
+  exit 127
+fi
+
+root=$(git rev-parse --show-toplevel) || exit 1
+# MSYS_NO_PATHCONV stops Git Bash from mangling the path argument. $1 is the Windows repo root.
+MSYS_NO_PATHCONV=1 wsl.exe -d Debian -- bash -lc \
+  'cd "$(wslpath -a "$1")" || exit 1; command -v gitleaks >/dev/null || exit 127; gitleaks git --pre-commit --staged --redact -v' _ "$root"
+status=$?
+if [ "$status" -eq 127 ]; then
+  echo "gitleaks not found: install it in WSL (~/.local/bin)" >&2
+fi
+exit "$status"

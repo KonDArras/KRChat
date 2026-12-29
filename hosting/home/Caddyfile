@@ -1,0 +1,13 @@
+# Addresses, paths and session tokens are never written down (I7): no access log, and no log of failed requests, which
+# would hold the whole request (these two loggers write one line per request while the app is down).
+{
+	log default {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+}
+{$KC_DOMAIN} {
+	reverse_proxy app:8080 {
+		# Overwrites whatever a client sent: the server's rate limits trust this header.
+		header_up X-KC-Client-IP {remote_host}
+	}
+}

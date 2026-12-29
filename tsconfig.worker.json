@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "WebWorker"],
+    "types": []
+  },
+  "include": [
+    "frontend/src/kcore/worker.ts",
+    "frontend/src/kcore/engine.ts",
+    "frontend/src/kcore/protocol.ts",
+    "frontend/src/kcore/wasm/*.d.ts"
+  ]
+}

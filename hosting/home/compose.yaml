@@ -1,0 +1,39 @@
+# Started by setup.sh. Only Caddy and the call relay are reachable from outside; Caddy gets and renews the HTTPS certificate by itself.
+name: karachat
+services:
+  app:
+    build: { context: ../.., dockerfile: hosting/home/Dockerfile }
+    environment: { KC_DOMAIN: "${KC_DOMAIN:?run setup.sh}", KC_TURN_SECRET: "${KC_TURN_SECRET:?run setup.sh}" }
+    volumes: [data:/data]
+    networks: [inside, outside] # outside: email, push services and link previews
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  caddy:
+    image: caddy:2-alpine
+    environment: { KC_DOMAIN: "${KC_DOMAIN:?run setup.sh}" }
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certs:/data"]
+    networks: [inside, outside]
+    depends_on: [app]
+    restart: unless-stopped
+  # Call relay, for calls that can't connect directly. On a network of its own: it can't reach the app.
+  turn:
+    build: { context: turn }
+    environment: { KC_DOMAIN: "${KC_DOMAIN:?run setup.sh}", KC_TURN_SECRET: "${KC_TURN_SECRET:?run setup.sh}" }
+    ports: ["3478:3478/udp", "3478:3478/tcp", "49160-49199:49160-49199/udp"]
+    networks: [relay]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:mode=1777", "/var/lib/turn:mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+networks:
+  relay: {}
+  inside: { internal: true }
+  outside: {}
+volumes:
+  data: {}
+  certs: {}

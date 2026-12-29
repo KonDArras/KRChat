@@ -1,0 +1,2 @@
+# Copy to terraform.tfvars (gitignored) and put the real address in it.
+budget_email = "you@example.com"

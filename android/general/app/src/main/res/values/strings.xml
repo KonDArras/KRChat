@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KaraChat</string>
+    <string name="server_title">Which server?</string>
+    <string name="server_help">Type your group\'s KaraChat address. The person who invited you knows it, and it\'s also at the start of your invite link. Only use a server run by someone you trust.</string>
+    <string name="server_hint">chat.example.org</string>
+    <string name="server_open">Open KaraChat</string>
+    <string name="server_bad">That isn\'t a server address. It looks like chat.example.org</string>
+    <string name="server_change">Change server</string>
+</resources>

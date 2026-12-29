@@ -1,0 +1,257 @@
+# KaraChat on AWS in one click: CloudFormation makes one small server in the user's own account and runs
+# hosting/home/setup.sh on it. No access keys: the user is signed in to the AWS console, and the server has a role that
+# can only read its own mail password and be opened with Session Manager. (infra/ is the other, serverless way.)
+AWSTemplateFormatVersion: "2010-09-09"
+Description: KaraChat - private, end-to-end encrypted chat on your own small server
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Your address }
+        Parameters: [HostedZone, Domain]
+      - Label: { default: The mailbox that sends sign-up codes }
+        Parameters: [MailFrom, MailPassword, MailServer, MailPort, MailUser]
+      - Label: { default: Advanced (the defaults are fine) }
+        Parameters: [ServerSize, DiskSize, Code, UbuntuImage]
+    ParameterLabels:
+      HostedZone: { default: Your domain in Route 53 }
+      Domain: { default: Address for KaraChat }
+      MailFrom: { default: Email address }
+      MailPassword: { default: Mail password }
+      MailServer: { default: Mail server }
+      MailPort: { default: Mail port }
+      MailUser: { default: Mail username }
+      ServerSize: { default: Server size }
+      DiskSize: { default: Disk size in GB }
+      Code: { default: Where the code comes from }
+      UbuntuImage: { default: Ubuntu image }
+
+Parameters:
+  HostedZone:
+    Type: AWS::Route53::HostedZone::Id
+    Description: Choose the domain you own. It has to be in Route 53 in this account.
+  Domain:
+    Type: String
+    Description: For example chat.example.org. It can't be changed later, because everyone's login belongs to it.
+    AllowedPattern: "([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]"
+    ConstraintDescription: Type a domain in small letters, for example chat.example.org
+  MailFrom:
+    Type: String
+    AllowedPattern: "[^\\s@'\"\\\\]+@[^\\s@'\"\\\\]+\\.[^\\s@'\"\\\\]+"
+    ConstraintDescription: Type an email address
+  MailPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 1
+    Description: For Gmail, an app password from https://myaccount.google.com/apppasswords, not your normal one.
+  MailServer:
+    Type: String
+    Default: smtp.gmail.com
+    AllowedPattern: "[A-Za-z0-9.-]+"
+  MailPort:
+    Type: Number
+    Default: 587
+    MinValue: 1
+    MaxValue: 65535
+  MailUser:
+    Type: String
+    Default: ""
+    AllowedPattern: "[^\\s'\"\\\\]*"
+    Description: Leave empty if it's the email address above.
+  ServerSize:
+    Type: String
+    Default: t4g.small
+    AllowedValues: [t4g.small, t4g.medium, t4g.large]
+  DiskSize:
+    Type: Number
+    Default: 30
+    MinValue: 20
+    MaxValue: 500
+  Code:
+    Type: String
+    Description: The https address of the KaraChat repository to install
+    Default: "https://github.com/KonDArras/KRChat.git"
+    AllowedPattern: "https://[A-Za-z0-9./_-]+"
+  UbuntuImage:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+
+Conditions:
+  UserIsFrom: !Equals [!Ref MailUser, ""]
+
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.77.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: karachat }]
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { VpcId: !Ref Network, InternetGatewayId: !Ref Gateway }
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.77.0.0/25
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: true # so the server is online before its fixed address is attached
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Network }
+  InternetRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: { RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway }
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref Subnet, RouteTableId: !Ref Routes }
+
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: KaraChat web and call relay. No SSH, use Session Manager.
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: HTTPS certificate }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: The app }
+        - { IpProtocol: udp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: The app over HTTP/3 }
+        - { IpProtocol: tcp, FromPort: 3478, ToPort: 3478, CidrIp: 0.0.0.0/0, Description: Call relay }
+        - { IpProtocol: udp, FromPort: 3478, ToPort: 3478, CidrIp: 0.0.0.0/0, Description: Call relay }
+        - { IpProtocol: udp, FromPort: 49160, ToPort: 49199, CidrIp: 0.0.0.0/0, Description: Relayed calls }
+
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties: { Domain: vpc }
+  AddressAttachment:
+    Type: AWS::EC2::EIPAssociation
+    Properties: { AllocationId: !GetAtt Address.AllocationId, InstanceId: !Ref Server }
+  DomainRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZone
+      Name: !Ref Domain
+      Type: A
+      TTL: "60"
+      ResourceRecords: [!Ref Address]
+
+  # Not in the server's start-up script, where anyone who can look at the server could read it.
+  MailSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: The password of the mailbox KaraChat sends codes from
+      SecretString: !Ref MailPassword
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: "sts:AssumeRole" }]
+      Policies:
+        - PolicyName: mail-password
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{ Effect: Allow, Action: "secretsmanager:GetSecretValue", Resource: !Ref MailSecret }]
+        # Session Manager only. AWS's ready-made policy for it can also read every SSM parameter in the account.
+        - PolicyName: session-manager
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ssm:UpdateInstanceInformation
+                  - ssmmessages:CreateControlChannel
+                  - ssmmessages:CreateDataChannel
+                  - ssmmessages:OpenControlChannel
+                  - ssmmessages:OpenDataChannel
+                Resource: "*" # these actions take no narrower resource
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: { Roles: [!Ref Role] }
+
+  # Everything that matters is on this disk. Deleting the stack keeps a snapshot of it.
+  Data:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      AvailabilityZone: !GetAtt Subnet.AvailabilityZone
+      Size: !Ref DiskSize
+      VolumeType: gp3
+      Encrypted: true
+      Tags: [{ Key: Name, Value: karachat-data }]
+  DataAttachment:
+    Type: AWS::EC2::VolumeAttachment
+    Properties: { Device: /dev/sdf, InstanceId: !Ref Server, VolumeId: !Ref Data }
+
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: [InternetRoute, SubnetRoutes, DomainRecord]
+    Properties:
+      ImageId: !Ref UbuntuImage
+      InstanceType: !Ref ServerSize
+      IamInstanceProfile: !Ref Profile
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!Ref Firewall]
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1 } # containers can't reach the server's role
+      BlockDeviceMappings: [{ DeviceName: /dev/sda1, Ebs: { VolumeSize: 12, VolumeType: gp3, Encrypted: true } }]
+      Tags: [{ Key: Name, Value: karachat }]
+      UserData:
+        Fn::Base64:
+          Fn::Sub:
+            - |
+              #!/bin/bash
+              set -euo pipefail
+              exec >>/var/log/karachat-setup.log 2>&1
+              tell() { # SUCCESS|FAILURE, reason, data: into the stack
+                curl -fsS --retry 5 -X PUT -H 'Content-Type:' --data-binary "{\"Status\":\"$1\",\"Reason\":\"$2\",\"UniqueId\":\"link\",\"Data\":\"$3\"}" '${Ready}'
+              }
+              trap 'tell FAILURE "Setup failed. Open the server with Session Manager and read /var/log/karachat-setup.log" ""' ERR
+              disk=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$(echo '${Data}' | tr -d -)
+              for _ in $(seq 60); do [ -e "$disk" ] && break; sleep 5; done
+              blkid "$disk" || mkfs.ext4 -q "$disk"
+              mkdir -p /srv/karachat
+              echo "$disk /srv/karachat ext4 defaults,nofail 0 2" >>/etc/fstab
+              mount /srv/karachat
+              # The first build needs more memory than a small server has.
+              [ -f /srv/karachat/swap ] || { fallocate -l 4G /srv/karachat/swap; chmod 600 /srv/karachat/swap; mkswap /srv/karachat/swap; }
+              swapon /srv/karachat/swap
+              echo "/srv/karachat/swap none swap sw,nofail 0 0" >>/etc/fstab
+              mkdir -p /etc/docker /srv/karachat/docker
+              echo '{"data-root":"/srv/karachat/docker"}' >/etc/docker/daemon.json
+              for _ in $(seq 30); do apt-get update && apt-get install -y git unattended-upgrades && break; sleep 10; done
+              snap install aws-cli --classic
+              [ -d /srv/karachat/app ] || git clone --depth 1 '${Code}' /srv/karachat/app
+              export HOME=/root KC_UNATTENDED=1 KC_TRIES=120 KC_DOMAIN='${Domain}' KC_SMTP_HOST='${MailServer}' KC_SMTP_PORT='${MailPort}'
+              export KC_SMTP_USER='${User}' KC_MAIL_FROM='${MailFrom}'
+              KC_SMTP_PASS=$(/snap/bin/aws secretsmanager get-secret-value --region '${AWS::Region}' --secret-id '${MailSecret}' --query SecretString --output text)
+              export KC_SMTP_PASS
+              (umask 077; bash /srv/karachat/app/hosting/home/setup.sh >/root/setup.out)
+              link=$(grep -o "https://${Domain}/#/invite/[A-Za-z0-9_-]*" /root/setup.out | tail -1 || true)
+              rm -f /root/setup.out
+              trap - ERR
+              tell SUCCESS "KaraChat is running" "$link"
+            - User: !If [UserIsFrom, !Ref MailFrom, !Ref MailUser]
+
+  Ready:
+    Type: AWS::CloudFormation::WaitConditionHandle
+  SetupDone:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: [Server, AddressAttachment, DataAttachment]
+    Properties: { Handle: !Ref Ready, Timeout: "5400", Count: 1 }
+
+Outputs:
+  AdminLink:
+    Description: Open this yourself, now. Whoever signs up with it becomes the admin. It works once, for 24 hours.
+    Value: !GetAtt SetupDone.Data
+  KaraChat:
+    Description: Where your friends open KaraChat
+    Value: !Sub "https://${Domain}"
+  Server:
+    Description: Open the server's terminal here (Session Manager)
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/systems-manager/session-manager/${Server}"

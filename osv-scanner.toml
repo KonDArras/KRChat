@@ -1,0 +1,26 @@
+# Same accepted advisories as crates/kcore/.cargo/audit.toml (keep the two in sync). Recheck on every openmls bump.
+# effectiveUntil forces a recheck: osv-scanner fails again after that date.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+effectiveUntil = 2027-03-08
+reason = "curve25519-dalek AVX-512 backend: x86_64-only code path, never built for wasm32"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0387"
+effectiveUntil = 2027-03-08
+reason = "crypto-bigint via p256/p384: unused by our X25519/Ed25519 ciphersuite"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0330"
+effectiveUntil = 2027-03-08
+reason = "libcrux-kem: in Cargo.lock only, not compiled for our feature set"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0331"
+effectiveUntil = 2027-03-08
+reason = "libcrux-kem: in Cargo.lock only, not compiled for our feature set"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0173"
+effectiveUntil = 2027-03-08
+reason = "proc-macro-error2 unmaintained: build-time proc-macro only, no fix available (cargo audit warns only)"
