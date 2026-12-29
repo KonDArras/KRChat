@@ -16,6 +16,10 @@ process.env.RP_ID = "localhost";
 process.env.APP_ORIGIN = "http://localhost:5173,http://localhost:4173";
 
 const store = new MemoryStore();
+// Dozens of test people in two browser projects share this server, so the limits "for everyone together" don't count here
+// (per-account ones do). The unit tests cover them.
+const incr = store.incr.bind(store);
+store.incr = (counters) => incr(counters.filter((c) => !c.pk.endsWith("#all")));
 const outbox = new Map<string, string>();
 deps.store = async () => store;
 const blobs = new MemoryBlobs();

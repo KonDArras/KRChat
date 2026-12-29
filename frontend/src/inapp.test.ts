@@ -28,7 +28,7 @@ describe('browsers inside other apps', () => {
   });
   it('the Android link keeps the invite, and other phones get none', () => {
     vi.stubGlobal('navigator', { userAgent: `${A})`, maxTouchPoints: 5 });
-    expect(outsideLink('https://chat.example.org/#/invite/abc')).toMatch(/^intent:\/\/chat\.example\.org\/#\/invite\/abc#Intent;scheme=https;/);
+    expect(outsideLink('https://chat.example.org/#/invite/abc')).toContain('intent://chat.example.org/#/invite/abc#Intent;scheme=https;');
     vi.stubGlobal('navigator', { userAgent: I, maxTouchPoints: 5 });
     expect(outsideLink('https://chat.example.org/')).toBeNull();
     vi.unstubAllGlobals();

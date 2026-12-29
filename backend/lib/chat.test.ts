@@ -942,6 +942,12 @@ describe("people and message requests", () => {
     const again = String((await call("chat/create", { peer: b.acc, restart: true }, a.token)).body.grp);
     expect((await loud(a, again)).body.code).toBe("request_pending");
   });
+  it("the send limit for everyone together holds, whoever sends", async () => {
+    const { a, grp } = await two();
+    const row = { pk: "RL#sendkb#all", expiresAt: nowSec() + 120, n: 150 };
+    for (const m of [0, 1]) await store.put({ ...row, sk: String(Math.floor(nowSec() / 60) + m) });
+    expect((await loud(a, grp)).status).toBe(429);
+  });
   it("a Welcome is no way around the wait: one per group, and it pushes nothing (I55)", async () => {
     const { a, b, grp } = await two();
     await call("push/subscribe", { endpoint: "https://fcm.googleapis.com/fcm/send/w" }, b.token);
