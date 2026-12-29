@@ -18,7 +18,7 @@ zeroize = "=1.9.2"
 # Step 4 accounts. ed25519-dalek, hkdf, sha2, subtle were already in the tree through OpenMLS.
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["zeroize"] }
 hkdf = "=0.12.4"
-sha2 = { version = "=0.10.9", default-features = false }
+sha2 = { version = "=0.11.3", default-features = false }
 subtle = { version = "=2.6.1", default-features = false }
 # No `alloc`: it adds password-hash + phc to the lock, and its block buffer is not zeroed on drop (we pass our own).
 argon2 = { version = "=0.6.0", default-features = false, features = ["zeroize"] }
