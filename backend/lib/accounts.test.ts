@@ -538,6 +538,38 @@ describe("I5: sessions and step-up", () => {
     expect((await call("account/me", {}, root.token)).status).toBe(200);
   });
 
+  it("backups (I59): admin only, off by default, every step needs a step-up, and one code until they are turned off", async () => {
+    const root = await signup(await invite(null, true));
+    const a = await signup((await call("account/invites/create", {}, root.token)).body.token as string);
+    const bad = () => authCred("Z".repeat(43), root.credId);
+    const set = async (on: boolean) => (await call("admin/backup/set", { on, stepup: await stepup(root) }, root.token)).status;
+    const make = async () => call("admin/backup/make", { stepup: await stepup(root) }, root.token);
+    expect((await call("admin/backup", {}, root.token)).body).toEqual({ ready: false, on: false, last: null });
+    expect(await set(true)).toBe(404); // AWS serverless can't
+    let n = 0;
+    deps.backup = { newCode: () => `CODE-${++n}`, make: async (c) => Buffer.from(`file ${c}`) };
+    try {
+      for (const [r, body] of [["admin/backup", {}], ["admin/backup/set", { on: true, stepup: bad() }], ["admin/backup/make", { stepup: bad() }]] as const) expect((await call(r, body, a.token)).status, r).toBe(403);
+      expect((await make()).status).toBe(404); // still off
+      expect((await call("admin/backup/set", { on: true, stepup: bad() }, root.token)).status).toBe(403);
+      expect(await set(true)).toBe(200);
+      expect(await set(true)).toBe(200);
+      expect((await call("admin/backup/make", { stepup: bad() }, root.token)).status).toBe(403);
+      logs.length = 0;
+      expect((await make()).body).toEqual({ code: "CODE-1", file: Buffer.from("file CODE-1").toString("base64") });
+      expect(logs.join("")).not.toContain("CODE-1");
+      const s = (await call("admin/backup", {}, root.token)).body;
+      expect(s).toMatchObject({ ready: true, on: true });
+      expect(s.last).toBeGreaterThan(0);
+      expect(await set(false)).toBe(200);
+      expect((await make()).status).toBe(404);
+      await set(true);
+      expect((await make()).body.code).toBe("CODE-2");
+    } finally {
+      deps.backup = null;
+    }
+  });
+
   it("a disable that can't be written says so, and one lost race is retried", async () => {
     const root = await signup(await invite(null, true));
     const a = await signup((await call("account/invites/create", {}, root.token)).body.token as string);

@@ -3,6 +3,7 @@
 #   hosting/home/setup.sh            set up; on a server that's already set up, a menu
 #   hosting/home/setup.sh update     rebuild and restart after downloading a newer version
 #   hosting/home/setup.sh invite     print a new admin invite link
+#   hosting/home/setup.sh restore    set up from a backup file saved on the Admin page
 #   hosting/home/setup.sh email      change the email settings
 # It offers to install Docker and curl if they are missing. It needs bash (on Alpine: apk add bash).
 # Without questions (hosting/aws/karachat.yaml uses this): KC_UNATTENDED=1 with KC_DOMAIN, KC_SMTP_HOST, KC_SMTP_PORT,
@@ -358,6 +359,40 @@ show_invite() {
   say "with it becomes the admin. It works once, for 24 hours."; echo
 }
 
+# Sets up a new server from a backup: the domain, email settings and accounts all come out of the file.
+is_file() { [[ "$1" = /* ]] && [ -f "$1" ] && [ -r "$1" ]; }
+restore_try() { { printf '%s\n' "$CODE"; cat "$FILE"; } | docker compose run --rm -T --no-deps app node server.mjs restore; }
+restore_backup() {
+  [ ! -f .env ] || die "KaraChat is already set up here." "A backup can only be restored on a server without KaraChat data."
+  STEPS=(Check Backup Build Start); STEP=0
+  screen "Checking this computer"
+  check_tools restore; good "Docker is ready"
+  STEP=1; screen "Your backup"
+  say "Copy the .kcbackup file to this computer first."; echo
+  field "Where is it? (full path, for example /home/me/karachat.kcbackup)" "" is_file "There's no file there. Type the full path, starting with /."; FILE=$ANSWER
+  KC_DOMAIN=restore.invalid; save_env keep # only so Docker can build; the real one is in the backup
+  STEP=2; screen "Building"
+  say "The first time often takes 10 to 30 minutes. You can leave it running."; echo
+  build
+  while :; do
+    screen "Your backup"
+    field "Backup code" "" filled "The code can't be empty."; CODE=$ANSWER
+    if work "Restoring the backup" - restore_try; then break; fi
+    if grep -q has_data "$LOG"; then die "This server already has KaraChat data." "To replace it, remove it first: the README says how, under Remove KaraChat."; fi
+    echo; say "That didn't open. Check the code and that the whole file was copied."; echo
+    menu "Try again" "Stop here"; [ "$PICK" = 0 ] || die "Stopped. Nothing was restored."
+  done
+  KC_DOMAIN=$(sed -n 's/^domain=//p' "$LOG" | tr -d '\r'); domain_ok "$KC_DOMAIN" || die "The backup doesn't hold a valid domain."
+  save_env
+  STEP=3; screen "Starting"
+  say "Point ${B}$KC_DOMAIN${R} at this server, if you haven't yet."; echo
+  start_all
+  STEP=4; screen "KaraChat is back at https://$KC_DOMAIN"
+  say "Everyone can open the app as before. Accounts you disabled and devices"
+  say "you removed after this backup was saved are active again: check the"
+  say "Admin page."; echo
+}
+
 first_setup() {
   STEP=0
   if [ -z "$AUTO" ]; then
@@ -365,7 +400,8 @@ first_setup() {
     say "This sets up your own KaraChat in five steps. You need a domain"
     say "and a mailbox to send sign-up codes from. It asks before it"
     say "installs anything."; echo
-    menu "Start" "Stop here"; [ "$PICK" = 0 ] || die "Stopped. Nothing was changed."
+    menu "Start" "Restore from a backup" "Stop here"
+    case "$PICK" in 1) restore_backup; return ;; 2) die "Stopped. Nothing was changed." ;; esac
   fi
   screen "Checking this computer"
   check_tools "$@"; good "Docker is ready"
@@ -411,8 +447,9 @@ manage() {
 case "${1:-}" in
   invite) check_tools "$@"; load_env; save_env; show_invite ;;
   email) check_tools "$@"; load_env; save_env; email_settings ;;
+  restore) restore_backup ;;
   update) [ -f .env ] || die "KaraChat isn't set up here yet." "Run hosting/home/setup.sh first."; update ;;
   "") if [ ! -f .env ]; then first_setup "$@"; elif [ -n "$AUTO" ]; then update; else manage; fi ;;
-  *) die "Usage: setup.sh [update|invite|email]" ;;
+  *) die "Usage: setup.sh [update|restore|invite|email]" ;;
 esac
 rm -f "$LOG"

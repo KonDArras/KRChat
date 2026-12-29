@@ -42,6 +42,11 @@ export function loadSecrets(dir: string): Record<string, string> {
   save(path, made);
   return made;
 }
+/** Only for a restore into an empty folder: the old server's secrets, so every account and email still matches. */
+export function saveSecrets(dir: string, s: Record<string, string>) {
+  for (const k of ["ORIGIN_SECRET_PARAM", "SESSION_KEY_PARAM", "PEPPER_PARAM", "RL_PEPPER_PARAM", "UPLOAD_KEY", "VAPID_KEY_PARAM"]) if (!s[k]) throw new Error("no_secret");
+  save(join(dir, "secrets.json"), s);
+}
 export const loadConfig = (dir: string): Config | undefined => {
   const c = load(join(dir, "config.json"));
   return c === undefined ? undefined : Config.parse(c);

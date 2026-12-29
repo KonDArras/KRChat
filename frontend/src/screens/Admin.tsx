@@ -7,7 +7,8 @@ import type { z } from 'zod';
 import { post } from '../api/http.ts';
 import { stepUp, token } from '../api/session.ts';
 import { t } from '../i18n/t.ts';
-import { AdminListRes, ChainDisableRes, LookupRes, MeRes, OkRes, SettingsRes } from '../../../shared/auth.ts';
+import { AdminListRes, BackupMakeRes, BackupRes, ChainDisableRes, LookupRes, MeRes, OkRes, SettingsRes } from '../../../shared/auth.ts';
+import { save } from '../chat/files.ts';
 import { Button, ErrorText, Field, Note, Page, fmtDate, short, useAction } from './ui.tsx';
 
 type Row = z.infer<typeof AdminListRes>['people'][number];
@@ -42,6 +43,74 @@ function ServerSettings() {
         <span className="font-semibold">{t('admin.relay')}</span>
       </label>
       <Note testid="admin-relay-note">{t(s.relayReady === false ? 'admin.relayMissing' : s.relayReady ? 'admin.relayNote' : 'admin.relayAws')}</Note>
+      <ErrorText msg={err} />
+    </section>
+  );
+}
+
+/** Backups (I59): off until turned on; then a button saves one encrypted file, and its code is shown next to it. */
+function Backups() {
+  const [s, setS] = useState<z.infer<typeof BackupRes> | null>(null);
+  const [code, setCode] = useState('');
+  const { busy, err, run } = useAction();
+  const load = useCallback(async () => setS(await post('/api/admin/backup', {}, BackupRes, token())), []);
+  useEffect(() => void run(load), [load, run]);
+  if (!s) return <ErrorText msg={err} />;
+  if (!s.ready) return null;
+  return (
+    <section className="mt-4 space-y-2 rounded-xl border-2 border-ink p-4" data-testid="admin-backup">
+      <h3 className="font-bold">{t('backup.title')}</h3>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="backup-on"
+          className="h-6 w-6 shrink-0 accent-magenta"
+          disabled={busy}
+          checked={s.on}
+          onChange={(e) => {
+            const on = e.target.checked;
+            if (!on && !window.confirm(t('backup.confirmOff'))) return;
+            void run(async () => {
+              await post('/api/admin/backup/set', { on, stepup: await stepUp() }, OkRes, token());
+              setCode('');
+              await load();
+            });
+          }}
+        />
+        <span className="font-semibold">{t('backup.switch')}</span>
+      </label>
+      <Note>{t('backup.note')}</Note>
+      {s.on && (
+        <>
+          <p className="text-sm" data-testid="backup-last">
+            {s.last ? `${t('backup.last')}: ${fmtDate(s.last)}` : t('backup.never')}
+          </p>
+          <Button
+            testid="backup-make"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const r = await post('/api/admin/backup/make', { stepup: await stepUp() }, BackupMakeRes, token());
+                save(Uint8Array.from(atob(r.file), (c) => c.charCodeAt(0)), `karachat-${new Date().toISOString().slice(0, 10)}.kcbackup`);
+                setCode(r.code);
+                await load();
+              })
+            }
+          >
+            {t('backup.make')}
+          </Button>
+          {code && (
+            <div className="space-y-1 rounded-xl border-2 border-neon bg-neon/15 p-3" role="status">
+              <p className="text-sm">{t('backup.code')}</p>
+              <p data-testid="backup-code" className="select-all break-all font-mono text-lg font-bold">
+                {code}
+              </p>
+              <p className="text-sm">{t('backup.keep')}</p>
+            </div>
+          )}
+        </>
+      )}
       <ErrorText msg={err} />
     </section>
   );
@@ -90,6 +159,7 @@ export function Admin() {
   return (
     <Page title={t('admin.title')} testid="admin">
       {isAdmin && <ServerSettings />}
+      {isAdmin && <Backups />}
       <div className="mt-5 gap-6 space-y-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:space-y-0">
         <div className="min-w-0 space-y-3">
           <form className="flex items-end gap-3" onSubmit={(e) => (e.preventDefault(), void pick(find))}>

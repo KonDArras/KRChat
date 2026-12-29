@@ -96,6 +96,14 @@ export class SqliteStore implements Store {
     });
   }
 
+  /** Every live row, for a backup, and all of them at once into a new store (backup.ts). */
+  all(): Item[] {
+    return (this.db.prepare("SELECT body FROM items WHERE exp IS NULL OR exp > ?").all(nowSec()) as Row[]).map((r) => JSON.parse(r.body) as Item);
+  }
+  load(items: Item[]) {
+    this.atomic(() => items.forEach((i) => this.write(i)));
+  }
+
   /** What DynamoDB's TTL does: expired rows are deleted for good. */
   sweep() {
     this.db.prepare("DELETE FROM items WHERE exp IS NOT NULL AND exp <= ?").run(nowSec());

@@ -2,9 +2,11 @@
 //   serve            the app (default)
 //   configure        reads the mail settings as JSON on stdin and saves them
 //   test-mail <to>   sends a fixed test message
+//   restore          reads a backup code (first line) and a backup file on stdin, fills an empty data folder and prints the domain
 //   invite           prints a new admin invite (whoever can run this owns the server)
-import { text } from "node:stream/consumers";
+import { buffer, text } from "node:stream/consumers";
 import { join } from "node:path";
+import { restoreBackup } from "./backup.ts";
 import { Domain, saveConfig } from "./config.ts";
 import { adminInvite, mailer, start } from "./server.ts";
 import { SqliteStore } from "./sqlite.ts";
@@ -23,6 +25,10 @@ try {
   } else if (cmd === "test-mail" && arg) {
     const m = "This is a test from your KaraChat server. Email works.";
     await mailer(dir)({ to: arg, subject: "KaraChat test", text: m, html: `<p>${m}</p>` });
+  } else if (cmd === "restore") {
+    const all = await buffer(process.stdin);
+    const n = all.indexOf(10);
+    say(`domain=${await restoreBackup(all.subarray(n + 1), all.subarray(0, Math.max(n, 0)).toString("utf8"), dir)}`);
   } else if (cmd === "invite") {
     const store = new SqliteStore(join(dir, "karachat.db"));
     say(await adminInvite(store, domain()));

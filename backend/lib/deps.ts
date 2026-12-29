@@ -62,6 +62,8 @@ export const deps = {
   },
   /** Whether this server has a relay for calls. Null on AWS: the admin Lambda may not read that key (I11), so it can't tell. */
   relayReady: async (): Promise<boolean | null> => null,
+  /** Backups from the Admin page (I59). Null on AWS serverless, where the database is not in one file. */
+  backup: null as { newCode: () => string; make: (code: string) => Promise<Uint8Array> } | null,
   /** Monthly TURN grants protect Cloudflare's free tier; a home server's own relay has none. */
   turnGrants: true as boolean,
   /** recover/start answers no faster than this, account or not (timing must not reveal an account). Tests lower it. */

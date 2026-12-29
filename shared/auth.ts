@@ -165,6 +165,11 @@ export const AdminListRes = obj({
 /** Server settings on the Admin page. */
 export const SettingsRes = obj({ relay: z.boolean(), relayReady: z.boolean().nullable() });
 export const SettingsReq = obj({ relay: z.boolean(), stepup: AuthResp });
+/** Backups on the Admin page (I59). `ready`: this kind of server can make them. */
+export const BackupRes = obj({ ready: z.boolean(), on: z.boolean(), last: z.number().int().nullable() });
+export const BackupSetReq = obj({ on: z.boolean(), stepup: AuthResp });
+export const BackupMakeReq = obj({ stepup: AuthResp });
+export const BackupMakeRes = obj({ code: z.string().regex(/^[2-9A-Z]{4}(-[2-9A-Z]{4}){4}$/).max(24), file: z.string().max(700_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/) });
 export const ChainDisableRes = obj({ disabled: z.number().int() });
 export const LinkStartRes = obj({ dev: Id });
 export const LinkGetRes = obj({ dev: Id, epk: B32, devicePk: B32, mlsPk: B32, msgA: Msg });
@@ -177,6 +182,6 @@ export const authSchemas = {
   InviteCheckReq, SignupStartReq, CodeReq, PendingReq, SignupCompleteReq, LoginFinishReq, RecoverStartReq, RecoverFetchReq,
   RecoverCompleteReq, ResumeBeginReq, ResumeFinishReq, StepUpReq, RevokeReq, DeviceRemoveReq, LookupReq, AdminAccReq, QuotaReq, Empty,
   OkRes, Session, SignupStartRes, EmailVerifyRes, RegOptionsRes, OptionsRes, ChallengeRes, RecoverStartRes, RecoverFetchRes, MeRes,
-  InviteCreateRes, InviteListRes, LookupRes, SettingsRes, SettingsReq, AdminListRes, ChainDisableRes, LinkStartReq, LinkReq, LinkPollReq, LinkApproveReq, LinkCompleteReq,
+  InviteCreateRes, InviteListRes, LookupRes, SettingsRes, SettingsReq, BackupRes, BackupSetReq, BackupMakeReq, BackupMakeRes, AdminListRes, ChainDisableRes, LinkStartReq, LinkReq, LinkPollReq, LinkApproveReq, LinkCompleteReq,
   LinkStartRes, LinkGetRes, LinkPollRes,
 };

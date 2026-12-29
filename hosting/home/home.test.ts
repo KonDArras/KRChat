@@ -10,6 +10,7 @@ import { WebSocket } from "ws";
 import { issueSession } from "../../backend/lib/kc.ts";
 import { deps } from "../../backend/lib/deps.ts";
 import { MemoryStore, nowSec, type Store } from "../../backend/lib/store.ts";
+import { makeBackup, newCode, restoreBackup } from "./backup.ts";
 import { DiskBlobs } from "./blobs.ts";
 import { Domain, loadConfig, loadSecrets, saveConfig } from "./config.ts";
 import { adminInvite, start } from "./server.ts";
@@ -218,6 +219,56 @@ describe("server", () => {
     await closed;
     await expect.poll(() => s.store.get({ pk: "DEV#d", sk: "CONN" })).toBeUndefined();
     expect(await deps.wsPost(String(row!.conn), "x")).toBe(false);
+  });
+});
+
+describe("backup (I59)", () => {
+  const mail = { smtpHost: "smtp.example.org", smtpPort: 587, smtpUser: "u", smtpPass: "MAILPASSWORD", mailFrom: "a@example.org" };
+  const soon = nowSec() + 1000;
+  const from = join(dir, "bk-from");
+  const code = newCode();
+  let file: Uint8Array;
+  beforeAll(async () => {
+    loadSecrets(from);
+    saveConfig(from, mail);
+    const s = new SqliteStore(join(from, "karachat.db"));
+    await s.put({ pk: "ACC#a", sk: "PROFILE", handle: "ann", gen: 3 });
+    await s.put({ pk: "ROOM#r", sk: "-", accs: ["a", "b"], expiresAt: soon });
+    await s.put({ pk: "ACC#a", sk: "ROOM#r", expiresAt: soon });
+    await s.put({ pk: "ROOM#old", sk: "-", accs: ["a"], expiresAt: nowSec() - 1 });
+    for (const [pk, sk] of [["DEV#d", "MSG#1"], ["GRP#g", "M#1"], ["DEV#d", "KP#1"], ["INV#x", "-"], ["DEV#d", "CONN"], ["GRP#g", "META"]] as const) await s.put({ pk, sk, ct: "x", expiresAt: soon });
+    file = makeBackup(s, from, "chat.example.org", code);
+    s.close();
+  });
+
+  it("a new server gets the accounts, groups, secrets, mail settings and domain, and no message or login", async () => {
+    const to = join(dir, "bk-to");
+    mkdirSync(to);
+    expect(await restoreBackup(file, ` ${code.toLowerCase().replaceAll("-", " ")} `, to)).toBe("chat.example.org");
+    expect(loadSecrets(to)).toEqual(loadSecrets(from));
+    expect(loadConfig(to)).toEqual(mail);
+    expect(statSync(join(to, "secrets.json")).mode & 0o777).toBe(0o600);
+    expect(readdirSync(to).sort()).toEqual(["config.json", "karachat.db", "secrets.json"]);
+    const s = new SqliteStore(join(to, "karachat.db"));
+    expect(s.all().map((r) => `${r.pk} ${r.sk}`).sort()).toEqual(["ACC#a PROFILE", "ACC#a ROOM#r", "ROOM#r -"]);
+    expect(Number((await s.get({ pk: "ROOM#r", sk: "-" }))!.expiresAt)).toBeGreaterThan(nowSec() + 29 * 86_400);
+    s.close();
+  });
+  it("shows nothing without the code; a wrong code, a changed byte or another file restores nothing", async () => {
+    for (const s of ["ann", "MAILPASSWORD", "chat.example.org"]) expect(Buffer.from(file).includes(s), s).toBe(false);
+    const to = join(dir, "bk-bad");
+    mkdirSync(to);
+    const bent = Buffer.from(file);
+    bent[60]! ^= 1;
+    await expect(restoreBackup(file, newCode(), to)).rejects.toThrow();
+    await expect(restoreBackup(bent, code, to)).rejects.toThrow();
+    await expect(restoreBackup(Buffer.from("hello"), code, to)).rejects.toThrow("not_a_backup");
+    expect(readdirSync(to)).toEqual([]);
+  });
+  it("never overwrites a server that has data", async () => {
+    const before = readFileSync(join(from, "secrets.json"), "utf8");
+    await expect(restoreBackup(file, code, from)).rejects.toThrow("has_data");
+    expect(readFileSync(join(from, "secrets.json"), "utf8")).toBe(before);
   });
 });
 

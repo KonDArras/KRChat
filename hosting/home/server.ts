@@ -21,6 +21,7 @@ import { WS_TTL } from "../../backend/lib/notify.ts";
 import type { Mail } from "../../backend/lib/platform.ts";
 import { nowSec, type Store } from "../../backend/lib/store.ts";
 import { csp } from "../../frontend/csp.ts";
+import { makeBackup, newCode } from "./backup.ts";
 import { DiskBlobs } from "./blobs.ts";
 import { loadConfig, loadSecrets } from "./config.ts";
 import { SqliteStore } from "./sqlite.ts";
@@ -90,6 +91,7 @@ export async function start(o: Options, port: number, host?: string): Promise<{ 
     turn: async () => (o.turnSecret ? turnServers(o.turnSecret, o.domain) : null),
     relayReady: async () => !!o.turnSecret,
     turnGrants: false,
+    backup: { newCode, make: async (code: string) => makeBackup(store, o.dir, o.domain, code) },
     unfurl: (url: string) => unfurl({ url }),
     wsPost: async (id: string, data: string) => {
       const c = conns.get(id);

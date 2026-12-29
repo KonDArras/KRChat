@@ -164,6 +164,7 @@ The same things as single commands (add `sudo` if your user can't use Docker):
 | Update KaraChat | `git pull && bash hosting/home/setup.sh update` |
 | Print a new admin link | `bash hosting/home/setup.sh invite` |
 | Change the email settings | `bash hosting/home/setup.sh email` |
+| Restore a backup on a new server | `bash hosting/home/setup.sh restore` |
 
 For the next ones, first go to the hosting folder with `cd hosting/home`:
 
@@ -182,34 +183,29 @@ Install your Linux updates regularly. The setup script doesn't do that.
 
 ### Back up
 
-Everything is in one Docker volume, `karachat_data`: accounts, encrypted messages and files, the server's secret keys and your mailbox password. **If you lose it, everyone has to sign up again.**
+**If the server breaks and you have no backup, everyone has to sign up again.** Backups are off until you turn them on.
 
-```bash
-cd hosting/home
-umask 077
-docker compose stop
-docker run --rm --entrypoint sh -v karachat_data:/data:ro -v "$PWD":/out caddy:2-alpine -c 'umask 077; tar czf /out/karachat-backup.tgz -C /data .'
-docker compose start
-```
+1. On the **Admin** page, turn on **Allow backups**.
+2. Press **Save a backup**. Your browser downloads one locked file, and the page shows its **backup code**.
+3. Write the code down. Keep it apart from the file, and keep the file somewhere other than the server.
 
-Move `karachat-backup.tgz` and the `.env` file from the same folder to a safe place, and encrypt them. Then delete the backup from this folder.
+Save a new one now and then, and after you disable an account or someone removes a lost device. Nothing is saved automatically.
 
-A backup also keeps messages past the 30-day limit, in encrypted form. Keep only the newest one.
+The file holds accounts, devices, friendships, group members, the server's secret keys and your mailbox settings. It doesn't hold messages or files, so the 30-day limit still stands. **Anyone with both the file and the code can run a copy of your server,** so treat them like the server itself.
 
 ### Restore or move to another server
 
-1. Get the code on the new server, and install Docker.
-2. Put `.env` and `karachat-backup.tgz` in `hosting/home`.
-3. Restore the data. This is for a new server with no KaraChat data on it:
-
-   ```bash
-   cd hosting/home
-   docker volume create karachat_data
-   docker run --rm --entrypoint tar -v karachat_data:/data -v "$PWD":/out caddy:2-alpine xzf /out/karachat-backup.tgz -C /data
-   ```
-
+1. Stop the old server if it's still running: two copies must never run at once.
+2. Copy the `.kcbackup` file to the new server, and [get the code](#step-1-get-the-code) there.
+3. Run `bash hosting/home/setup.sh restore`. It asks for the file and its backup code, and sets everything up again.
 4. Point the **same domain** at the new server.
-5. Run `bash setup.sh update`. Docker may warn that the volume already exists; that's expected.
+
+People stay signed in and keep the history on their devices. Not everything comes back:
+
+- Messages and files that were still waiting on the old server are lost.
+- A chat may take a while to work again, until the other people have opened the app once.
+- Accounts you disabled and devices removed after the backup are active again. Disable or remove them once more.
+- Open invite links stop working. Send new ones.
 
 ### Remove KaraChat
 
@@ -374,6 +370,7 @@ Get the new code, keep your own values from step 1, then run `scripts/deploy.sh 
 - **Members can invite too,** with up to 5 open invites each. You can change that number per person on the Admin page.
 - **See who's there:** the Admin page lists every account, who invited it, and its status. It's a full table on a computer and a short list on a phone.
 - **Call relay:** a switch at the top of the Admin page, on by default. It helps calls connect on mobile data. Relayed calls use the server's internet connection; turn it off to save bandwidth.
+- **Backups:** turn them on and save one, or a broken server means everyone signs up again. See [Back up](#back-up). Not available on AWS serverless.
 - **Remove someone:** disable their account. If they brought in others you don't trust, you can disable everyone they invited as well.
 - **If someone loses everything:** without a device or the 24 words, nobody can recover the account, not even you. Disable it and send a new invite.
 
@@ -424,7 +421,7 @@ Then turn on notifications in Settings. They only ever say "New message".
 - **On a home server, members can find your home's public address,** because the domain points to it.
 - **There's been no independent security audit.** Don't rely on KaraChat where a leak could put someone in danger.
 
-**If you're the host:** keep Linux updated, turn on disk encryption, and never share your admin link, `.env` file or backups.
+**If you're the host:** keep Linux updated, turn on disk encryption, and never share your admin link, `.env` file, backups or backup code.
 
 More detail: [security rules](docs/security/invariants.md). To report a security problem, follow [SECURITY.md](SECURITY.md). Please don't open a public issue for it.
 

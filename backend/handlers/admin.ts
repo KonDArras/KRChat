@@ -8,7 +8,8 @@ import { devicesChanged, dirRow } from "../lib/chat.ts";
 import { closeDevice } from "../lib/notify.ts";
 import { err, ok, router, type Ctx } from "../lib/handler.ts";
 import { stepUpOk } from "../lib/kc.ts";
-import { getSettings, putSettings } from "../lib/settings.ts";
+import { nowSec } from "../lib/store.ts";
+import { dropBackup, getBackup, getSettings, putBackup, putSettings } from "../lib/settings.ts";
 import type { Store } from "../lib/store.ts";
 
 type In<T extends z.ZodType> = z.infer<T>;
@@ -117,5 +118,28 @@ async function settingsSet(i: In<typeof S.SettingsReq>, _: unknown, c: Ctx) {
   return ok();
 }
 
-export const routes = { list, lookup, settings, "settings/set": settingsSet, disable: disableOne, "chain/disable": disableChain, quota };
+
+// ---- backups (I59): the file holds the server's keys, so the switch and every download need a step-up ----
+async function backup() {
+  const b = await getBackup(await deps.store());
+  return ok({ ready: deps.backup !== null, on: b !== null, last: b?.last ?? null });
+}
+async function backupSet(i: In<typeof S.BackupSetReq>, _: unknown, c: Ctx) {
+  const db = await deps.store();
+  if (!(await stepUpOk(db, c.acc, i.stepup))) return err(403, "stepup_required");
+  if (!deps.backup) return err(404, "not_found");
+  if (!i.on) await dropBackup(db);
+  else if (!(await getBackup(db))) await putBackup(db, { code: deps.backup.newCode(), last: null });
+  return ok();
+}
+async function backupMake(i: In<typeof S.BackupMakeReq>, _: unknown, c: Ctx) {
+  const db = await deps.store();
+  if (!(await stepUpOk(db, c.acc, i.stepup))) return err(403, "stepup_required");
+  const b = await getBackup(db);
+  if (!deps.backup || !b) return err(404, "not_found");
+  await putBackup(db, { ...b, last: nowSec() });
+  return ok({ code: b.code, file: Buffer.from(await deps.backup.make(b.code)).toString("base64") });
+}
+
+export const routes = { list, lookup, settings, "settings/set": settingsSet, backup, "backup/set": backupSet, "backup/make": backupMake, disable: disableOne, "chain/disable": disableChain, quota };
 export const handler = router("admin", routes);

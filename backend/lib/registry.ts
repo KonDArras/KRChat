@@ -90,6 +90,9 @@ export const ROUTES = {
   "admin/chain/disable": adm(S.AdminAccReq),
   "admin/settings": adm(S.Empty),
   "admin/settings/set": adm(S.SettingsReq),
+  "admin/backup": adm(S.Empty),
+  "admin/backup/set": adm(S.BackupSetReq),
+  "admin/backup/make": adm(S.BackupMakeReq),
   "admin/quota": adm(S.QuotaReq),
 } as const satisfies Record<string, Route>;
 
