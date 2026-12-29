@@ -10,7 +10,7 @@ import { AUTO_BYTES, autoPreview, download, fetchPreview, firstLink, forget, inl
 import { session } from '../api/session.ts';
 import { t } from '../i18n/t.ts';
 import { Button, ErrorText, Field, Note, useAction } from './ui.tsx';
-import { InstallBanner } from './Install.tsx';
+import { InstallBanner, IosWordsNotice } from './Install.tsx';
 import { acceptRequest, matches, refreshPeople, useName, usePeople } from '../chat/people.ts';
 import { embedOf, type Embed } from '../chat/embed.ts';
 import { vcardEmails } from '../chat/vcard.ts';
@@ -391,6 +391,7 @@ export function ChatList() {
           {friends && <FindFriends />}
           <NotifyBanner />
           <InstallBanner />
+          <IosWordsNotice />
         </>
       )}
     </div>

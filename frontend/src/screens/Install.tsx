@@ -2,7 +2,7 @@
 // browser's own install prompt, or the menu steps when the browser doesn't offer one.
 import { useSyncExternalStore } from 'react';
 import { t } from '../i18n/t.ts';
-import { bannerDismissed, canPrompt, dismissBanner, installed, installVersion, onInstall, platform, promptInstall } from '../install.ts';
+import { bannerDismissed, canPrompt, dismissBanner, dismissIosWords, installed, installVersion, iosWordsDue, onInstall, platform, promptInstall } from '../install.ts';
 import { HOME } from '../hosting.ts';
 import { Button, Note } from './ui.tsx';
 
@@ -116,5 +116,25 @@ export function InstallBanner() {
         {t('install.dismiss')}
       </Button>
     </aside>
+  );
+}
+
+/** iPhone and iPad, once after login: the home-screen app will ask for the 24 words, so have them ready first. */
+export function IosWordsNotice() {
+  useInstall();
+  if (!iosWordsDue()) return null;
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="ios-words-title" data-testid="ios-words" className="fixed inset-0 z-40 flex items-center justify-center bg-ink/70 p-4">
+      <div className="max-h-full w-full max-w-md space-y-3 overflow-y-auto rounded-[22px] border-[3px] border-ink bg-panel p-5 shadow-[7px_7px_0_#ff2bd6]">
+        <h2 id="ios-words-title" className="text-2xl font-extrabold">
+          {t('iosWords.title')}
+        </h2>
+        <p className="text-sm leading-relaxed">{t('iosWords.why')}</p>
+        <p className="text-sm leading-relaxed">{t('iosWords.once')}</p>
+        <Button testid="ios-words-ok" onClick={dismissIosWords}>
+          {t('iosWords.ok')}
+        </Button>
+      </div>
+    </div>
   );
 }

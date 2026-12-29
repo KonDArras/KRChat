@@ -5,6 +5,7 @@ export type Platform = 'ios' | 'android' | 'desktop';
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 
 const DISMISSED = 'kc.installDismissed';
+const WORDS_SEEN = 'kc.iosWordsSeen';
 let deferred: PromptEvent | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
@@ -46,6 +47,13 @@ export async function promptInstall() {
 export const bannerDismissed = () => localStorage.getItem(DISMISSED) === '1';
 export function dismissBanner() {
   localStorage.setItem(DISMISSED, '1');
+  notify();
+}
+
+/** iPhone and iPad, still in the browser: the home-screen app starts empty, so warn once that it asks for the 24 words. */
+export const iosWordsDue = () => platform() === 'ios' && !installed() && localStorage.getItem(WORDS_SEEN) !== '1';
+export function dismissIosWords() {
+  localStorage.setItem(WORDS_SEEN, '1');
   notify();
 }
 

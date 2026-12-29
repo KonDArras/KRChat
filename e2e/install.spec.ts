@@ -8,6 +8,7 @@ test('install banner shows once after login and stays dismissed', async ({ page,
   await signup(page, request, await testInvite(request));
   const banner = page.getByTestId('install-banner');
   await expect(banner).toBeVisible();
+  await expect(page.getByTestId('ios-words')).toHaveCount(0); // iPhone and iPad only
   await page.getByTestId('install-dismiss').click();
   await expect(banner).toHaveCount(0);
   await page.reload();
@@ -38,7 +39,15 @@ test('on an iPhone the banner shows the Add to Home Screen steps', async ({ brow
   const page = await ctx.newPage();
   await addAuthenticator(page);
   await signup(page, request, await testInvite(request));
+  // First a one-time pop-up: the home-screen app will ask for the 24 words again.
+  const notice = page.getByTestId('ios-words');
+  await expect(notice).toContainText(/24 words/);
+  await page.getByTestId('ios-words-ok').click();
+  await expect(notice).toHaveCount(0);
   await expect(page.getByTestId('install-banner').getByTestId('install-ios')).toContainText(/Add to Home Screen/);
+  await page.reload();
+  await expect(page.getByTestId('install-banner')).toBeVisible();
+  await expect(notice).toHaveCount(0);
   await page.getByTestId('go-settings').click();
   await expect(page.getByTestId('install-guide').getByTestId('install-ios')).toBeVisible();
   await ctx.close();
