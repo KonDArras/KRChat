@@ -33,3 +33,18 @@ describe("DynamoStore.tx when", () => {
     await expect(s.tx([{ set: { pk: "p", sk: "s" }, values: {}, when: { x: undefined } }])).rejects.toThrow();
   });
 });
+
+describe("DynamoStore keys", () => {
+  it("a whole row given as a key is cut to pk and sk: DynamoDB refuses anything more", async () => {
+    const s = new DynamoStore("t");
+    const sent: { input: { Key?: object; TransactItems?: Record<string, { Key?: object }>[] } }[] = [];
+    (s as unknown as { db: { send: (c: (typeof sent)[number]) => Promise<object> } }).db = { send: async (c) => (sent.push(c), {}) };
+    const row = { pk: "DIR", sk: "A#x", acc: "x", handle: "h" };
+    await s.get(row);
+    await s.del(row);
+    await s.set(row, { n: 1 });
+    await s.tx([{ del: row }, { set: row, values: { n: 1 } }]);
+    const keys = sent.flatMap(({ input: i }) => i.TransactItems?.map((t) => Object.values(t)[0]!.Key) ?? [i.Key]);
+    expect(keys).toEqual(Array(5).fill({ pk: { S: "DIR" }, sk: { S: "A#x" } }));
+  });
+});

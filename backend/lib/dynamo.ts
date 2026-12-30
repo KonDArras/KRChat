@@ -19,6 +19,8 @@ const LIVE = "(attribute_not_exists(expiresAt) OR expiresAt > :now)";
 const EXISTS_LIVE = `attribute_exists(pk) AND ${LIVE}`;
 const ABSENT_OR_EXPIRED = "(attribute_not_exists(pk) OR expiresAt <= :now)";
 const m = (v: Record<string, unknown>) => marshall(v, { removeUndefinedValues: true });
+/** Only the two key fields: DynamoDB refuses a key with anything more, and a whole row also passes as a `Key`. */
+const key = (k: Key) => m({ pk: k.pk, sk: k.sk });
 
 function setExpr(values: Record<string, unknown>) {
   const names: Record<string, string> = {};
@@ -38,7 +40,7 @@ export class DynamoStore implements Store {
   constructor(private table = process.env.TABLE_NAME!) {}
 
   async get(k: Key) {
-    const r = await this.db.send(new GetItemCommand({ TableName: this.table, Key: m(k), ConsistentRead: true }));
+    const r = await this.db.send(new GetItemCommand({ TableName: this.table, Key: key(k), ConsistentRead: true }));
     const i = r.Item && (unmarshall(r.Item) as Item);
     return i && (i.expiresAt === undefined || i.expiresAt > nowSec()) ? i : undefined;
   }
@@ -55,7 +57,7 @@ export class DynamoStore implements Store {
       const r = await this.db.send(
         new DeleteItemCommand({
           TableName: this.table,
-          Key: m(k),
+          Key: key(k),
           ConditionExpression: EXISTS_LIVE + cond,
           ...(w.length ? { ExpressionAttributeNames: Object.fromEntries(w.map(([f], i) => [`#w${i}`, f])) } : {}),
           ExpressionAttributeValues: m({ ":now": nowSec(), ...Object.fromEntries(w.flatMap(([, v], i) => (v === null ? [] : [[`:w${i}`, v]]))) }),
@@ -124,7 +126,7 @@ export class DynamoStore implements Store {
           return {
             Delete: {
               TableName: this.table,
-              Key: m(o.del),
+              Key: key(o.del),
               ...(o.mustExist ? { ConditionExpression: EXISTS_LIVE, ExpressionAttributeValues: m({ ":now": now }) } : {}),
             },
           };
@@ -135,7 +137,7 @@ export class DynamoStore implements Store {
         return {
           Update: {
             TableName: this.table,
-            Key: m(o.set),
+            Key: key(o.set),
             UpdateExpression: s.UpdateExpression,
             ConditionExpression: EXISTS_LIVE + cond,
             ExpressionAttributeNames: { ...s.names, ...Object.fromEntries(w.map(([k], i) => [`#w${i}`, k])) },
