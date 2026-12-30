@@ -46,7 +46,7 @@
     "@types/ws": "8.18.2",
     "autoprefixer": "^10.6.1",
     "esbuild": "^0.28.2",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "fake-indexeddb": "^6.2.5",
     "globals": "^17.13.0",
